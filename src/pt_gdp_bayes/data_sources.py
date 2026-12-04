@@ -571,6 +571,107 @@ def fetch_eurostat_national_accounts_employment(
     return frame[["year", "na_employment"]]
 
 
+def fetch_eurostat_national_accounts_wages(
+    geo: str = "PT",
+    *,
+    cache_dir: str | Path | None = None,
+    refresh: bool = False,
+) -> pd.DataFrame:
+    """National-accounts wage bill and employee count, Eurostat ``nama_10_gdp`` and ``nama_10_a10_e``.
+
+    ``na_wages`` is wages and salaries (ESA item D11) in euro and ``na_employees``
+    is employees, domestic concept (SAL_DC), in persons. Their ratio is the
+    national accounts' wage per counted employee, which the wage-drift test in
+    :mod:`pt_gdp_bayes.admin_records` sets against the wage per job declared to
+    social security.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns ``year``, ``na_wages`` and ``na_employees``.
+    """
+
+    wages = fetch_eurostat_series(
+        "nama_10_gdp", value_name="na_wages_meur", cache_dir=cache_dir, refresh=refresh,
+        geo=geo, na_item="D11", unit="CP_MEUR",
+    )
+    employees = fetch_eurostat_series(
+        "nama_10_a10_e", value_name="na_employees_ths", cache_dir=cache_dir, refresh=refresh,
+        geo=geo, na_item="SAL_DC", unit="THS_PER", nace_r2="TOTAL",
+    )
+    frame = wages.merge(employees, on="year", how="inner")
+    frame["na_wages"] = frame["na_wages_meur"] * 1e6
+    frame["na_employees"] = frame["na_employees_ths"] * 1_000.0
+    return frame[["year", "na_wages", "na_employees"]].sort_values("year").reset_index(drop=True)
+
+
+def load_admin_remuneration(path: str | Path, *, vintage: str = "first_release") -> pd.DataFrame:
+    """Mean monthly gross remuneration per job declared to Social Security and CGA.
+
+    The source is INE's administrative remuneration series, built from the
+    monthly remuneration declarations to Social Security and the CGA
+    contribution records. Every declared job is in it, whether or not the
+    population estimate counted the worker, which is what makes it useful
+    against the national accounts.
+
+    Parameters
+    ----------
+    path:
+        ``data/admin_remuneration.csv``.
+    vintage:
+        ``"first_release"`` uses each year's level as first published, with the
+        two years whose level is not in the release text derived from a published
+        growth rate. ``"chained"`` rebuilds every level backwards from the latest
+        year with the published annual growth rates, which carries later
+        revisions to the earlier years.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns ``year``, ``admin_mean_monthly`` and ``kind``.
+    """
+
+    raw = pd.read_csv(path)
+    required = {"year", "mean_total_monthly_eur", "growth_pct", "relative_to_year",
+                "relative_change_pct", "kind"}
+    missing = required - set(raw.columns)
+    if missing:
+        raise ValueError(f"{path} is missing columns {sorted(missing)}")
+    raw = raw.sort_values("year").reset_index(drop=True)
+    raw["year"] = raw["year"].astype(int)
+
+    if vintage == "first_release":
+        levels = dict(zip(raw["year"], raw["mean_total_monthly_eur"]))
+    elif vintage == "chained":
+        published = raw.dropna(subset=["mean_total_monthly_eur"])
+        last_year = int(published["year"].max())
+        levels = {last_year: float(published.loc[published["year"] == last_year,
+                                                 "mean_total_monthly_eur"].iloc[0])}
+        growth = dict(zip(raw["year"], raw["growth_pct"]))
+        year = last_year
+        while (year - 1) in growth and pd.notna(growth.get(year)) and (year - 1) in set(published["year"]):
+            levels[year - 1] = levels[year] / (1.0 + growth[year] / 100.0)
+            year -= 1
+        for row in raw.itertuples():
+            if row.year not in levels:
+                levels[row.year] = float("nan")
+    else:
+        raise ValueError("vintage must be 'first_release' or 'chained'")
+
+    # Years whose level is only stated relative to another year are resolved last,
+    # against whichever vintage was chosen above.
+    for row in raw.itertuples():
+        if pd.notna(row.relative_to_year) and pd.isna(levels.get(row.year)):
+            reference = levels.get(int(row.relative_to_year))
+            if reference is None or pd.isna(reference):
+                raise ValueError(f"cannot derive {row.year}: {int(row.relative_to_year)} has no level")
+            levels[row.year] = float(reference) / (1.0 + float(row.relative_change_pct) / 100.0)
+
+    out = pd.DataFrame({"year": list(levels), "admin_mean_monthly": [float(v) for v in levels.values()]})
+    out = out.merge(raw[["year", "kind"]], on="year", how="left")
+    return out.sort_values("year").reset_index(drop=True)
+
+
 def patch_manual_observation(
     df: pd.DataFrame,
     *,
