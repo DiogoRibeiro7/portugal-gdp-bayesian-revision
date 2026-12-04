@@ -57,6 +57,30 @@
       "name": "Eurostat PPP preliminary estimates methodology",
       "url": "https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Purchasing_power_parities_and_GDP_per_capita_-_preliminary_estimate",
       "role": "Confirms GDP per capita in PPS is GDP / population / PPP, which is what makes the index invertible and the correction claim testable"
+    },
+    {
+      "name": "INE - Remuneração bruta mensal média por trabalhador (annual releases 2019-2025)",
+      "url": "https://www.ine.pt/ine_novidades/BME_feb_2022_EN/20",
+      "role": "Mean monthly gross remuneration per job declared to Social Security and CGA. Levels and growth rates are in data/admin_remuneration.csv, one source per year.",
+      "why_it_matters": "Administrative, so every declared job is in it whether or not the population estimate counted the worker. It is the yardstick for the wage-drift test of statistical capture."
+    },
+    {
+      "name": "Eurostat nama_10_gdp (D11) and nama_10_a10_e (SAL_DC)",
+      "url": "https://ec.europa.eu/eurostat/databrowser/view/nama_10_gdp/default/table?lang=en",
+      "role": "National-accounts wages and salaries and employee count. Their ratio is set against the admin wage per job.",
+      "why_it_matters": "The employee count is grossed up on the un-rebenchmarked population, the wage bill may not be. The gap between them measures capture."
+    },
+    {
+      "name": "Banco de Portugal - Fórum para a Economia, 27 June 2024",
+      "url": "https://www.bportugal.pt/sites/default/files/documents/2024-07/Apresentacao_Forum_Economia_27jun2024.pdf",
+      "role": "Employees registered with Social Security grew 13.0% between 2019 and 2023.",
+      "why_it_matters": "Headcount cross-check: the accounts' employee count grew 5.3% over the same years."
+    },
+    {
+      "name": "INE - INEWS 66, calendar of revisions (July 2026)",
+      "url": "https://www.ine.pt/ine_novidades/semin/INEWS66/10/",
+      "role": "Labour Force Survey 2021-2026 revised in February 2027, national accounts 2021-2026 in March 2027.",
+      "why_it_matters": "Dates the event the pre-registered forecast is scored against."
     }
   ],
   "world_bank_indicators": {
@@ -73,6 +97,7 @@
     "two_population_bases": "Portugal has two official 2025 populations: national accounts 10,804,160 (nama_10_pe) and demographic 11,405,627 (demo_gind / INE). Published per-capita GDP divides by the FIRST. Recover it as gdp_meur*1e6/gdp_pc_eur, never by assuming which series was used.",
     "vintage_timing": "INE published the revised population on 22 June 2026; the 2025 national accounts predate it and are expected to be rebenchmarked at a future benchmark revision.",
     "index_base_warning": "The article's preliminary index is quoted on EU27_2025 = 100 (AMECO); Eurostat tec00114 is EU27_2020 = 100. Close, but not the same unit.",
-    "world_bank_population": "The World Bank population series tracks the national-accounts basis, not the revised demographic one. Kept for comparison, never used as 'the population'."
+    "world_bank_population": "The World Bank population series tracks the national-accounts basis, not the revised demographic one. Kept for comparison, never used as 'the population'.",
+    "statistical_capture_methods": "Capture is estimated from social security records (admin_records.py), checked against the rebenchmarking record (revision_history.py, data/revision_episodes.csv) and pre-registered for scoring against the March 2027 rebenchmark (preregistration/)."
   }
 }

@@ -1,0 +1,44 @@
+name: Score pre-registered forecast
+
+# Checks Eurostat once a month. Nothing happens until the Portuguese accounts
+# are rebenchmarked onto the June 2026 population (scheduled by INE for March
+# 2027). On the first run after that, the forecast in preregistration/ is
+# scored and the score is committed. Later runs see the score file and stop.
+
+on:
+  schedule:
+    - cron: "41 10 6 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: score-preregistration
+  cancel-in-progress: false
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Score if the rebenchmarked accounts are out
+        run: python scripts/score_preregistration.py
+      - name: Commit the score
+        run: |
+          if [ -n "$(git status --porcelain preregistration/)" ]; then
+            git config user.name "Diogo Ribeiro"
+            git config user.email "diogo_dj@hotmail.com"
+            git add preregistration/score_first_vintage.json
+            git commit -m "Score the pre-registered forecast against the rebenchmarked accounts"
+            git push
+          else
+            echo "Nothing to commit."
+          fi
